@@ -1,76 +1,216 @@
 # Limit of detection for UMI-based ctDNA sequencing (SEQC2)
 
-How low a variant allele fraction (VAF) can a UMI-based liquid biopsy assay detect reliably,
-and how does that depend on DNA input and on the error-correction strategy?
-This project answers that from **raw FASTQ files** of the FDA-led SEQC2 Oncopanel study
-(IDT xGen ctDNA panel, site ST04), building the full pipeline from alignment and UMI consensus
-to an empirical and model-based LoD95.
+With UMI molecule consensus, the IDT xGen ctDNA panel detects SNVs at **0.50% VAF from 10 ng,
+0.24% from 25 ng and 0.13% from 50 ng** of input with 95% probability (modelled LoD95).
+The limit is set mostly by how many unique molecules are recovered, not by background error.
+Everything here is built from **raw FASTQ files** of the SEQC2 Oncopanel liquid biopsy study
+(lab ST04, library LIB1, first 40M read pairs per sample).
 
 ![Modelled LoD95 vs DNA input](figures/fig6b_lod95_vs_input.png)
 
-## Key results
+## Summary
 
-- **LoD95 scales with input.** With molecule-level consensus, the modelled LoD95 is
-  **0.50% VAF at 10 ng, 0.24% at 25 ng and 0.13% at 50 ng** (`results/lod_estimates.tsv`).
-- **Consensus calling removes most sequencing error.** Background error at known-negative
-  positions falls from about 4–5 × 10⁻⁴ per base in raw reads to about 3 × 10⁻⁵ with duplex
-  consensus, roughly a 15-fold reduction (`figures/fig1_background_error.png`).
-- **At these inputs, LoD is limited by unique molecules, not by error.** Duplex reads have the lowest
-  error but only about half the unique depth of molecule consensus, so their LoD95 is higher.
-  Unique coverage is measured against genome equivalents in `results/coverage_vs_input.tsv`.
-- **Raw-read LoD is optimistic.** Raw depth exceeds the number of input genome equivalents
-  (about 38,000× reads against about 7,600 genomes at 25 ng), so PCR duplicates are not independent
-  evidence. The raw-tier curve is shown for reference only.
+| Question | Result |
+|---|---|
+| Background error | Errors per base at known-negative sites: raw 4.4e-4, UMI dedup 1.1e-4, molecule consensus 8e-5, duplex 3e-5. The spike-in internal standard must be filtered first, or duplex error looks 8× higher. |
+| Sensitivity | Every SNV at ≥0.4% expected VAF was detected at all inputs. At 0.1–0.2% VAF: 24% (10 ng), 73% (25 ng), 90% (50 ng). |
+| Input vs coverage | Unique-molecule depth 1,671 / 4,001 / 8,162 at 10 / 25 / 50 ng: a steady ~54% conversion of genome equivalents. |
+| Saturation | At 40M pairs, 99.6% / 97.6% / 88.6% of molecules recovered at 10 / 25 / 50 ng. The full 50 ng run would add ~43% more duplexes. |
+| Error suppression | Molecule consensus cuts error ~5.5× vs raw reads, duplex ~15×. Duplex still has a worse LoD because it halves usable depth. |
+| LoD model | A Poisson sampling model at each variant's local depth reproduces the observed hit rates. Per-variant LoD95 (median): 0.49 / 0.24 / 0.13% (molecule), 0.68 / 0.34 / 0.22% (duplex). |
 
 ## Data
 
-Five runs from SRA study SRP296025 (library LIB1), each downsampled to 40M read pairs.
-Ef and Df are dilutions of the SEQC2 reference sample A into background sample B.
+Five runs from SRA study SRP296025 (IDT xGen NSCLC ctDNA panel, NovaSeq 2×151).
+Sample A is a pool of 10 cancer cell lines, sample B a normal cell line; both carry an
+internal-standard (IS) spike-in.
 
-| Sample | SRA run | Input | Fraction of sample A |
+| Sample | SRA run | Input | Fraction of A |
 |---|---|---|---|
-| BfIS_25ng | SRR13208862 | 25 ng | 0% (background, used as a panel of normals) |
-| DfIS_25ng | SRR13208828 | 25 ng | 20% |
-| EfIS_10ng | SRR13208792 | 10 ng | 4% |
-| EfIS_25ng | SRR13208858 | 25 ng | 4% |
-| EfIS_50ng | SRR13208854 | 50 ng | 4% |
+| BfIS | SRR13208862 | 25 ng | 0% (used as panel of normals) |
+| DfIS | SRR13208828 | 25 ng | 20% |
+| EfIS | SRR13208792 | 10 ng | 4% |
+| EfIS | SRR13208858 | 25 ng | 4% |
+| EfIS | SRR13208854 | 50 ng | 4% |
 
-Truth sets are the SEQC2 known-positive (KP) and known-negative (KN) calls for the IDT panel.
+- **Panel:** IDT2 targets lifted from hg19 to hg38 (476 targets, 111 kb).
+- **Truth:** SEQC2 known positives and known negatives. 98 informative SNVs after removing 25 also present in B;
+  39 kb of known-negative positions for error and specificity.
+- **Expected VAF** = truth VAF × fraction of A. The fitted fraction matched the design
+  (Df 21.3% vs 20%, Ef 4.0–4.4% vs 4%).
 
-## Methods
+## Pipeline
 
-1. **UMI-aware processing** (`code/process_run.sh`). UMIs are extracted from the read structure
-   (3M2S146T on both reads, `code/umi_extract.py`). Reads are aligned with bwa mem and grouped by UMI
-   with fgbio. fgbio then builds single-strand and duplex consensus reads, which are realigned.
-   Spike-in internal-standard molecules are removed with an edit-distance filter (NM ≤ 2).
-2. **Read tiers.** Every analysis is repeated for raw reads, deduplicated single-strand reads,
-   single-strand consensus with ≥3 reads, molecule consensus, and duplex with ≥1 or ≥2 reads per strand.
-3. **Background error** at known-negative positions, overall and by substitution class.
-4. **Sensitivity** for known-positive SNVs against expected VAF (truth VAF × fraction of sample A).
-   The sample A fraction is also fitted from the data as a check on the nominal dilution.
-5. **Library saturation** from in-silico thinning, real subsampling of EfIS_25ng, and a
-   zero-truncated negative binomial extrapolation.
-6. **LoD model.** Two estimates per sample and tier. The *empirical* LoD95 comes from a logistic
-   fit of detection against log10 expected VAF. The *modelled* LoD95 sets a binomial calling
-   threshold from the C>T background rate (false-positive probability 10⁻⁶ per site), then finds
-   the VAF detected with 95% probability under Poisson sampling at the median unique depth.
-   A variant-level LoD uses each site's local depth and its site-specific background from the
-   B sample, shrunk towards the class rate.
+1. Stream the first 40M read pairs from SRA (`fastq-dump -X`).
+2. Extract 3-bp UMIs (read structure 3M2S146T on both reads).
+3. Align with `bwa mem`, keep proper pairs.
+4. Group by UMI with `fgbio GroupReadsByUmi -s paired`.
+5. Call single-strand and duplex consensus with fgbio, then realign.
+6. Drop spike-in molecules (NM > 2) and mask 334 noisy known-negative sites learned from Bf.
+7. Pile up every panel position per tier with `bcftools mpileup`.
+8. Call variants with a one-sided binomial test against the tier's background rate (p < 1e-6, ≥2 alt reads).
 
-## Figures
+<details>
+<summary>Read tiers compared</summary>
 
-| Figure | Shows |
+| Tier | Definition |
 |---|---|
-| [fig0](figures/fig0_internal_standard.png) | Effect of the internal-standard filter |
-| [fig1](figures/fig1_background_error.png) | Background error by read tier |
-| [fig2](figures/fig2_error_by_class.png) | Error by substitution class |
-| [fig3](figures/fig3_sensitivity_vs_vaf.png) | Sensitivity against VAF |
-| [fig3b](figures/fig3b_observed_vs_expected_vaf.png) | Observed against expected VAF |
-| [fig4](figures/fig4_input_vs_unique_coverage.png) | DNA input against unique coverage |
-| [fig5](figures/fig5_saturation.png) | Library saturation |
-| [fig6](figures/fig6_lod_model.png) | LoD model by tier |
-| [fig6b](figures/fig6b_lod95_vs_input.png) | LoD95 against input |
-| [fig7](figures/fig7_variant_level_lod.png) | Variant-level LoD distribution |
+| Raw | All aligned reads, PCR duplicates included |
+| Dedup SS | Single-strand consensus, ≥1 read per family (UMI deduplication) |
+| SSC ≥3 | Single-strand consensus from ≥3 reads |
+| Molecule | One consensus per molecule from either or both strands |
+| Duplex ≥1+1 | Both strands seen, ≥1 read each |
+| Duplex ≥2+2 | Both strands seen, ≥2 reads each |
+
+</details>
+
+## Results
+
+### 1. Background error
+
+Raw error is ~4.4e-4 per base and flat across samples once spike-in molecules are removed.
+Left in, IS molecules created 54 known-negative sites at >1% in Bf duplex and inflated duplex error
+to 3.5e-4. The NM ≤ 2 filter plus site mask brings it to 3.1e-5.
+
+![Background error by tier](figures/fig1_background_error.png)
+
+<details>
+<summary>Error per base by tier and sample</summary>
+
+| Tier | Bf 25 | Df 25 | Ef 10 | Ef 25 | Ef 50 |
+|---|---|---|---|---|---|
+| Raw | 4.8e-4 | 4.2e-4 | 4.4e-4 | 4.5e-4 | 4.4e-4 |
+| Dedup SS | 1.2e-4 | 1.1e-4 | 1.0e-4 | 1.2e-4 | 1.4e-4 |
+| SSC ≥3 | 1.0e-4 | 9.5e-5 | 9.1e-5 | 1.0e-4 | 1.1e-4 |
+| Molecule | 8.2e-5 | 7.5e-5 | 7.6e-5 | 8.1e-5 | 9.9e-5 |
+| Duplex ≥1+1 | 3.1e-5 | 2.6e-5 | 3.1e-5 | 3.3e-5 | 3.0e-5 |
+| Duplex ≥2+2 | 3.0e-5 | 2.6e-5 | 3.0e-5 | 3.1e-5 | 2.9e-5 |
+
+Full table: [`results/background_error.tsv`](results/background_error.tsv).
+IS effect: [`results/internal_standard_effect.tsv`](results/internal_standard_effect.tsv), [fig0](figures/fig0_internal_standard.png).
+</details>
+
+### 2. Sensitivity
+
+Detection is complete at ≥0.4% expected VAF and drops below that, faster at lower input.
+In Df (expected VAF 0.36–20%), 97 of 98 SNVs were found; the miss is a U2AF1 site in a region falsely
+duplicated in GRCh38, a reference artefact rather than an assay limit.
+Raw reads appear to detect 90–98% but give thousands of false positives, so they are not usable without UMIs.
+
+![Sensitivity vs VAF](figures/fig3_sensitivity_vs_vaf.png)
+
+<details>
+<summary>Detected / tested, molecule tier, and false positives</summary>
+
+| Expected VAF | Ef 10 ng | Ef 25 ng | Ef 50 ng |
+|---|---|---|---|
+| <0.1% | 0 / 2 | 2 / 2 | 2 / 2 |
+| 0.1–0.2% | 12 / 51 (24%) | 37 / 51 (73%) | 46 / 51 (90%) |
+| 0.2–0.4% | 16 / 28 (57%) | 26 / 28 (93%) | 27 / 28 (96%) |
+| 0.4–0.8% | 12 / 12 | 12 / 12 | 12 / 12 |
+| ≥0.8% | 5 / 5 | 5 / 5 | 5 / 5 |
+
+False positives over 116,421 known-negative tests:
+
+| Tier | Bf | Df | Ef 10 | Ef 25 | Ef 50 |
+|---|---|---|---|---|---|
+| Raw | 7,151 | 5,952 | 8,101 | 6,838 | 4,482 |
+| Molecule | 28 | 50 | 26 | 85 | 200 |
+| Duplex ≥1+1 | 27 | 18 | 15 | 44 | 78 |
+
+A site-specific background from Bf cuts molecule-tier false positives 2–5× (Ef 50 ng: 200 → 93).
+Tables: [`sensitivity_by_vaf_bin.tsv`](results/sensitivity_by_vaf_bin.tsv),
+[`false_positives_known_negatives.tsv`](results/false_positives_known_negatives.tsv),
+[`false_positives_site_specific.tsv`](results/false_positives_site_specific.tsv).
+</details>
+
+### 3. Input, coverage and saturation
+
+Unique-molecule depth scales linearly with input at ~54% conversion. Only about half of molecules
+are duplex-capable, which caps duplex depth at ~0.5× molecule depth. The 10 and 25 ng libraries are
+saturated at 40M pairs; the 50 ng library is not (89% of molecules, 65% of duplexes recovered).
+Molecule recovery plateaus at ~4–5 reads per strand family; duplex needs about twice that.
+
+<details>
+<summary>Coverage and saturation by sample</summary>
+
+| Sample | Genome equiv. | Molecule depth | Conversion | Duplex depth | Molecules recovered | Duplexes recovered | Full-run duplex gain |
+|---|---|---|---|---|---|---|---|
+| Ef 10 ng | 3,030 | 1,671 | 55% | 870 | 99.6% | 98% | +2% |
+| Ef 25 ng | 7,576 | 4,001 | 53% | 2,069 | 97.6% | 90% | +10% |
+| Df 25 ng | 7,576 | 4,015 | 53% | 1,967 | 97.5% | 91% | +10% |
+| Bf 25 ng | 7,576 | 4,420 | 58% | 2,163 | 91% | 63% | +37% |
+| Ef 50 ng | 15,152 | 8,162 | 54% | 3,173 | 89% | 65% | +43% |
+
+Saturation uses binomial thinning of on-target strand families plus a zero-truncated negative binomial
+extrapolation; real downsampling of Ef 25 ng matched within 0.3%.
+Figures: [fig4](figures/fig4_input_vs_unique_coverage.png), [fig5](figures/fig5_saturation.png).
+Tables: [`coverage_vs_input.tsv`](results/coverage_vs_input.tsv), [`saturation_fit.tsv`](results/saturation_fit.tsv).
+</details>
+
+### 4. Error suppression vs depth
+
+Duplex cuts error 2.6× relative to molecule consensus but halves depth. At these error levels Poisson
+sampling of mutant molecules dominates, so the molecule tier gives the better LoD and duplex mainly buys
+specificity (2–3× fewer false positives). Duplex keeps a residual ~1.4e-5 for C>A, C>T and T>C,
+consistent with DNA damage copied into both strands. SSC ≥3 was no cleaner than molecule consensus.
+
+<details>
+<summary>Error by substitution class (pooled)</summary>
+
+| Class | Raw | Molecule | SSC ≥3 | Duplex ≥1+1 |
+|---|---|---|---|---|
+| C>A | 1.9e-4 | 3.8e-5 | 4.6e-5 | 1.4e-5 |
+| C>G | 9.3e-5 | 8.0e-6 | 7.2e-6 | 5.0e-6 |
+| C>T | 2.3e-4 | 4.9e-5 | 6.0e-5 | 1.3e-5 |
+| T>A | 2.4e-4 | 3.0e-5 | 4.1e-5 | 6.6e-6 |
+| T>C | 1.6e-4 | 3.8e-5 | 3.9e-5 | 1.5e-5 |
+| T>G | 5.3e-5 | 1.0e-5 | 9.3e-6 | 6.5e-6 |
+
+The duplex floor (3e-5) is above the 1e-6 to 1e-5 often quoted. Likely causes: short 3-bp UMIs
+(collision risk), residual spike-in molecules, and no fragment-end clipping.
+Figure: [fig2](figures/fig2_error_by_class.png). Table: [`background_error_by_class.tsv`](results/background_error_by_class.tsv).
+</details>
+
+### 5. LoD model
+
+A variant is detected when enough mutant molecules are sampled to clear the error-based threshold k.
+LoD95 is the VAF where P(detect) = 0.95 at unique depth N; it roughly halves for each doubling of input.
+Per-variant LoD varies ~1.5× between the 10th and 90th percentile, mostly from capture-depth variation.
+
+| Sample | Tier | Median depth N | k | LoD95 (model) | LoD95 (logistic fit) | Per-variant LoD95, median (10–90th pct) |
+|---|---|---|---|---|---|---|
+| Ef 10 ng | Molecule | 1,844 | 5 | 0.50% | 0.53% | 0.49% (0.43–0.63%) |
+| Ef 10 ng | Duplex | 928 | 3 | 0.68% | 0.65% | 0.68% (0.63–0.92%) |
+| Ef 25 ng | Molecule | 4,389 | 6 | 0.24% | 0.36% | 0.24% (0.21–0.30%) |
+| Ef 25 ng | Duplex | 2,240 | 4 | 0.35% | 0.52% | 0.34% (0.31–0.45%) |
+| Ef 50 ng | Molecule | 9,016 | 7 | 0.13% | 0.21% | 0.13% (0.11–0.17%) |
+| Ef 50 ng | Duplex | 3,582 | 4 | 0.22% | 0.32% | 0.22% (0.19–0.30%) |
+
+<details>
+<summary>Notes on the model</summary>
+
+The logistic fit runs higher at 25 and 50 ng because it pools variants at different local depths
+and noisier sites, and the 0.1–0.2% bin dominates it. Duplex would win only if its error reached ~1e-6,
+where k = 2–3 at any depth. For MRD, aggregating 20–50 tracked sites at ~9,000 molecules each could
+push the detectable tumour fraction toward 1e-4; that is a projection these data do not test.
+Figures: [fig6](figures/fig6_lod_model.png), [fig7](figures/fig7_variant_level_lod.png).
+Tables: [`lod_estimates.tsv`](results/lod_estimates.tsv), [`variant_level_lod.tsv`](results/variant_level_lod.tsv).
+</details>
+
+## Caveats
+
+- **One library per condition**, so no replicate or between-lab variance.
+- **First 40M read pairs** (~30% of each run, flowcell order); this matters only for Bf and Ef 50 ng.
+- **Spike-in removal is empirical** (NM filter + site mask), not the IS reference genome.
+- **SNVs only**; the 4 indels and 2 MNVs in the panel were not evaluated.
+- **One pooled background per tier** in the main caller; not tuned against an independent negative replicate.
+
+## Next steps
+
+- Run all 15 IDT libraries for replicate-based LoD and lab-to-lab spread.
+- Clip fragment ends and test longer UMI matching to lower the duplex floor.
+- Model tumour-informed multi-site MRD on the per-variant LoDs.
 
 ## Rerunning the analysis
 
@@ -110,3 +250,9 @@ code/      pipeline and analysis scripts
 results/   output tables (TSV) and summary.json
 figures/   output figures (PNG)
 ```
+
+## References
+
+- Gong et al. 2022, *Scientific Data*: SEQC2 liquid biopsy dataset.
+- Jones et al. 2021, *Genome Biology*: reference samples and truth set.
+- SEQC2 truth files on figshare (13511829).
