@@ -1,0 +1,11 @@
+sample	tier	sites_gt_1pct	sites_gt_0p1pct	error_rate_all_sites
+BfIS_25ng	dup1_unfiltered	54	359	0.0003498246893995682
+BfIS_25ng	dup1_NMfiltered	1	281	4.5427585360729795e-05
+DfIS_25ng	dup1_unfiltered	53	289	0.00025216404972238515
+DfIS_25ng	dup1_NMfiltered	0	201	3.5721478936213604e-05
+EfIS_10ng	dup1_unfiltered	58	1078	0.00016527052224556702
+EfIS_10ng	dup1_NMfiltered	4	969	4.457455242191932e-05
+EfIS_25ng	dup1_unfiltered	57	362	0.0001612062534752339
+EfIS_25ng	dup1_NMfiltered	2	276	4.468043383519232e-05
+EfIS_50ng	dup1_unfiltered	53	335	0.00014809025095318925
+EfIS_50ng	dup1_NMfiltered	0	256	4.1346544379981564e-05
