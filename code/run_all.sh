@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Drive all five ST04 LIB1 runs through process_run.sh, then free disk.
 set -uo pipefail
-export PATH=/opt/mamba/envs/bio/bin:$PATH
+export PATH=${BIO_ENV:-/opt/mamba/envs/bio}/bin:$PATH
 N=${N:-40000000}
-L=/home/user/lod
+L=${LOD_HOME:-/home/user/lod}; HERE=$(cd "$(dirname "$0")" && pwd)
 while read SRR S; do
   W=$L/work/$S
   if [ -e $W/post.done ]; then echo "skip $S"; continue; fi
-  $L/scripts/process_run.sh $SRR $S $N || { echo "FAILED $S"; exit 1; }
+  $HERE/process_run.sh $SRR $S $N || { echo "FAILED $S"; exit 1; }
   if [ "$S" = "EfIS_25ng" ] && [ ! -e $W/subsample.done ]; then
     cd $W
     for f in 0.05 0.1 0.25 0.5; do

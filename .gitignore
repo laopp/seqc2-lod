@@ -1,0 +1,8 @@
+# Large intermediates live outside the repo under $LOD_HOME
+*.bam
+*.bai
+*.sra
+*.fastq.gz
+*.pile.tsv.gz
+__pycache__/
+.DS_Store

@@ -21,7 +21,7 @@ def ensure_mol_pile(s):
     if not os.path.exists(p):
         cmd = (f"bcftools mpileup -f {REF} -R {BEDM} -a AD,ADF,ADR -Q 20 -q 20 -d 100000000 -B -I -Ou {WORK}/{s}/duplex.bam 2>/dev/null"
                f" | bcftools query -f '%CHROM\\t%POS\\t%REF\\t%ALT\\t[%AD]\\t[%ADF]\\t[%ADR]\\n' | gzip -1 > {p}")
-        subprocess.run(cmd, shell=True, check=True, env={**os.environ, "PATH": "/opt/mamba/envs/bio/bin:" + os.environ["PATH"]})
+        subprocess.run(cmd, shell=True, check=True, env={**os.environ, "PATH": os.environ.get("BIO_ENV", "/opt/mamba/envs/bio") + "/bin:" + os.environ["PATH"]})
     return p
 
 # ---------- load pileups ----------
@@ -169,7 +169,7 @@ def ontarget_hist(s):
     if not os.path.exists(f):
         cmd = (f"samtools view -f 64 -F 0x900 -L {BEDM} {WORK}/{s}/duplex.bam | awk -F'\\t' '{{a=0;b=0; for(i=12;i<=NF;i++){{if($i~/^aD:i:/)a=substr($i,6); "
                f"else if($i~/^bD:i:/)b=substr($i,6)}} print a\"\\t\"b}}' | sort | uniq -c | awk '{{print $2\"\\t\"$3\"\\t\"$1}}' > {f}")
-        subprocess.run(cmd, shell=True, check=True, env={**os.environ, "PATH": "/opt/mamba/envs/bio/bin:" + os.environ["PATH"]})
+        subprocess.run(cmd, shell=True, check=True, env={**os.environ, "PATH": os.environ.get("BIO_ENV", "/opt/mamba/envs/bio") + "/bin:" + os.environ["PATH"]})
     h = pd.read_csv(f, sep="\t", header=None, names=["a", "b", "w"])
     return h.a.to_numpy(float), h.b.to_numpy(float), h.w.to_numpy(float)
 def mol_table(path):

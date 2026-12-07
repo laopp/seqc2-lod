@@ -1,0 +1,15 @@
+# Conda environment for the SEQC2 LoD pipeline. Versions are not pinned;
+# pin them here if you need an exact rerun.
+name: bio
+channels: [conda-forge, bioconda]
+dependencies:
+  - python>=3.10
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - samtools
+  - bcftools
+  - bwa
+  - fgbio
+  - sra-tools

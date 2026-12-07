@@ -1,8 +1,8 @@
 """Shared helpers for SEQC2 IDT LoD analysis."""
-import gzip, numpy as np, pandas as pd
+import os, gzip, numpy as np, pandas as pd
 from scipy import stats
 
-L = "/home/user/lod"
+L = os.environ.get("LOD_HOME", "/home/user/lod")
 SAMPLES = ["BfIS_25ng", "DfIS_25ng", "EfIS_10ng", "EfIS_25ng", "EfIS_50ng"]
 NG = {"BfIS_25ng": 25, "DfIS_25ng": 25, "EfIS_10ng": 10, "EfIS_25ng": 25, "EfIS_50ng": 50}
 FRAC_A = {"BfIS_25ng": 0.0, "DfIS_25ng": 1 / 5, "EfIS_10ng": 1 / 25, "EfIS_25ng": 1 / 25, "EfIS_50ng": 1 / 25}

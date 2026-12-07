@@ -3,9 +3,9 @@
 # UMI-aware pipeline for IDT xGen (3M2S146T x2) reads: raw alignment -> UMI grouping (paired/duplex)
 # -> single-strand + duplex consensus -> consensus realignment. Idempotent via .done markers.
 set -euo pipefail
-export PATH=/opt/mamba/envs/bio/bin:$PATH
+export PATH=${BIO_ENV:-/opt/mamba/envs/bio}/bin:$PATH
 SRR=$1; S=$2; N=$3
-L=/home/user/lod; REF=$L/ref/Homo_sapiens_assembly38.fasta; BED=$L/truth/IDT2_hg38.pad300.bed
+L=${LOD_HOME:-/home/user/lod}; HERE=$(cd "$(dirname "$0")" && pwd); REF=$L/ref/Homo_sapiens_assembly38.fasta; BED=$L/truth/IDT2_hg38.pad300.bed
 W=$L/work/$S; mkdir -p $W; cd $W
 FG="fgbio -Xmx6g --compression 1 --async-io true"
 SRA=$L/raw/$SRR/$SRR.sra; [ -e $SRA ] || SRA=https://sra-pub-run-odp.s3.amazonaws.com/sra/$SRR/$SRR
@@ -15,7 +15,7 @@ log(){ echo "[$(date +%H:%M:%S)] $S $*"; }
 if [ ! -e raw.done ]; then
   log "align raw"
   fastq-dump $XOPT --split-spot --stdout $SRA \
-   | python3 $L/scripts/umi_extract.py \
+   | python3 $HERE/umi_extract.py \
    | bwa mem -t 4 -p -C -Y -K 100000000 -R "@RG\tID:$S\tSM:$S\tPL:ILLUMINA" $REF - 2>bwa.log \
    | samtools fixmate -m -u - - \
    | samtools view -u -f 2 -F 0x904 - \
