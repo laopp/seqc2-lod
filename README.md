@@ -16,7 +16,7 @@ This repo holds two analyses of the same study:
 | Folder | Input | Scope |
 |---|---|---|
 | [`code/`](code), [`results/`](results), [`figures/`](figures) | Raw FASTQ (SRA), IDT panel | Error by read tier, UMI saturation, Poisson LoD model |
-| [`vcf/`](vcf) | Vendor VCFs, 5 assays (BRP, IDT, ILM, ROC, TFS) | Sensitivity, LoD95, repeatability, cross-panel, FP classifier, MRD |
+| [`vcf/`](vcf) ([figures](vcf/README.md#figures)) | Vendor VCFs, 5 assays (BRP, IDT, ILM, ROC, TFS) | Sensitivity, LoD95, repeatability, cross-panel, FP classifier, MRD |
 | [`compare/`](compare) | Both | IDT vendor calls vs FASTQ re-calls on the same libraries |
 | [`common/`](common) | | Shared truth, BED and plot-style helpers |
 
@@ -217,6 +217,8 @@ Tables: [`lod_estimates.tsv`](results/lod_estimates.tsv), [`variant_level_lod.ts
 The vendor VCFs include the exact libraries re-processed here (ST04 LIB1 for DfIS 25 ng and EfIS 10/25/50 ng).
 [`compare/idt_vendor_vs_fastq.py`](compare/idt_vendor_vs_fastq.py) matches the hg19 truth used for the VCFs to
 the hg38 truth used here (86 of 104 variants match uniquely) and compares per-variant calls (molecule tier).
+
+![IDT vendor VCF vs FASTQ](compare/idt_vendor_vs_fastq.png)
 
 | Expected VAF | Ef 10 ng FASTQ / vendor | Ef 25 ng FASTQ / vendor | Ef 50 ng FASTQ / vendor |
 |---|---|---|---|
