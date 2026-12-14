@@ -12,6 +12,25 @@ IDT panel lives in [`../code`](../code), and the two are compared in [`../compar
 | `figures/` | `01`–`15` single figures, `sec1`–`sec4` composite section figures |
 | `tables/` | LoD95, specificity, library QC, truth set, residuals, recurrent artefacts, MRD aggregation |
 
+## Figures
+
+### 1. Analytical performance: sensitivity, LoD95, VAF accuracy, repeatability
+![Section 1: analytical performance](figures/sec1_analytical_v2.png)
+
+### 2. Bioinformatics: panel coverage, cross-panel concordance, spectrum, QC
+![Section 2: bioinformatics](figures/sec2_bioinformatics_v2.png)
+
+### 3. Modelling: variance components, molecular sampling, FP classifier, thresholds
+![Section 3: modelling](figures/sec3_modeling_v2.png)
+
+### 4. MRD: multi-site simulation and background-aware calling
+![Section 4: MRD](figures/sec4_mrd_v2.png)
+
+### IDT: vendor VCF vs FASTQ re-calling
+![IDT vendor VCF vs FASTQ](../compare/idt_vendor_vs_fastq.png)
+
+Single-panel versions (`01`–`15`) are in [`figures/`](figures).
+
 ## Data
 
 Data is not stored in git. Put it under `vcf/data/` (or point `SEQC2_VCF_DATA` elsewhere):
