@@ -27,12 +27,25 @@ vcf/data/reference/KnownNegatives_{hg19,hg38}.bed.gz
 The VCFs and panel BEDs come with the SEQC2 liquid biopsy data release (Gong et al. 2022, *Scientific Data*);
 the truth files are on figshare (13511829, Jones et al. 2021, *Genome Biology*).
 
+ILM2 (Illumina TruSight Tumor 170, 72 VCFs) is figshare article
+[13412258](https://figshare.com/articles/dataset/13412258): one file, `ILM2.tar.gz`, 804,070,457 bytes,
+md5 `2c0320fb34ed9315a34e33211a5d198c`. Its VCFs are 7–14 MB each because they also list reference
+positions across the panel (parse.py skips those).
+
+```bash
+curl -L -o ILM2.tar.gz https://ndownloader.figshare.com/files/25815983
+md5sum ILM2.tar.gz   # 2c0320fb34ed9315a34e33211a5d198c
+tar xzf ILM2.tar.gz -C vcf/data/raw   # -> vcf/data/raw/ILM2/SampleXX_ILM2_STnn_NNng_LIBn.vcf.gz
+```
+
 ## Running
 
 ```bash
 pip install pandas numpy scipy statsmodels scikit-learn matplotlib
 python3 vcf/code/parse.py vcf/data vcf/work/calls.csv.gz   # one table of all calls
-python3 vcf/code/t1.py                                     # spike-in sites, consensus truth
+python3 vcf/code/t1.py                                     # spike-in sites, consensus truth (writes work/spikein.pkl for s1)
+python3 -c "import sys; sys.path.insert(0,'vcf/code'); from core import *; truth_ref(load()).to_csv(W+'truth_ref.csv',index=False)"
+python3 vcf/code/ilm_allrecords.py                         # ILM candidate records for the s4 panel of normals
 python3 vcf/code/s1.py   # analytical performance   (figures 01-05)
 python3 vcf/code/s2.py   # bioinformatics / panels   (06-09)
 python3 vcf/code/s3.py   # modelling                 (10-13)
@@ -45,15 +58,17 @@ Most tables are written to the work folder first; the copies in `tables/` are th
 
 `s1`–`s4` read `work/truth_ref.csv` (the reference-based truth from `core.truth_ref`; a copy is in
 `tables/truth_ref.csv`). `s4` also needs `work/ilm_allrecords.csv.gz` (all ILM candidate records,
-including sub-threshold ones).
+including sub-threshold ones), written by `ilm_allrecords.py`.
 
-**Not fully reproducible from this repo yet:** the ILM VCFs and the ILM all-records table were not kept with
-the archived inputs, so steps that include ILM fail without them. With the BRP/IDT/ROC/TFS data, `parse.py`,
-`core.truth_ref` and the LoD95 fits in `s1.py` reproduce `tables/truth_ref.csv` and `tables/lod95.csv` exactly.
+**Reproducibility:** with all five archives (ILM2 included) the steps above reproduce every table in
+`tables/` exactly (`truth_ref`, `lod95`, `specificity`, `library_qc`, `per_variant_residuals`,
+`recurrent_artifacts`, `molecular_model`, `empirical_aggregation`). Figures 01, 02, 04, 11 and 14 are
+pixel-identical; the others differ only in anti-aliasing from the plotting library version.
 
 | Script | Role |
 | --- | --- |
 | `parse.py` | Parse per-library VCFs into one calls table |
+| `ilm_allrecords.py` | ILM candidate records (all filters) for the s4 panel of normals |
 | `core.py` | Load calls, call definition, spike-in detection, truth sets, detection matrix |
 | `plotstyle.py` | Figure paths and the repo-wide plot style |
 | `offsets.py` | Map ROC hg38 coordinates to hg19 using shared germline variants |
