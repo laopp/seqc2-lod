@@ -6,3 +6,7 @@
 *.pile.tsv.gz
 __pycache__/
 .DS_Store
+
+# VCF analysis: unpacked data and intermediates (see vcf/README.md)
+vcf/data/
+vcf/work/

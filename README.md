@@ -3,8 +3,22 @@
 With UMI molecule consensus, the IDT xGen ctDNA panel detects SNVs at **0.50% VAF from 10 ng,
 0.24% from 25 ng and 0.13% from 50 ng** of input with 95% probability (modelled LoD95).
 The limit is set mostly by how many unique molecules are recovered, not by background error.
-Everything here is built from **raw FASTQ files** of the SEQC2 Oncopanel liquid biopsy study
+The main analysis is built from **raw FASTQ files** of the SEQC2 Oncopanel liquid biopsy study
 (lab ST04, library LIB1, first 40M read pairs per sample).
+
+On the **same libraries**, the vendor pipeline's VCF calls reach a much higher limit (LoD95 about 2–5% VAF
+across all labs). At 50 ng it found 7 of 40 SNVs at 0.1–0.2% VAF, while UMI re-calling from FASTQ found 36.
+The limit in the vendor results comes from the calling pipeline, not the chemistry. See
+[Vendor VCFs vs FASTQ](#vendor-vcfs-vs-fastq-idt).
+
+This repo holds two analyses of the same study:
+
+| Folder | Input | Scope |
+|---|---|---|
+| [`code/`](code), [`results/`](results), [`figures/`](figures) | Raw FASTQ (SRA), IDT panel | Error by read tier, UMI saturation, Poisson LoD model |
+| [`vcf/`](vcf) | Vendor VCFs, 5 assays (BRP, IDT, ILM, ROC, TFS) | Sensitivity, LoD95, repeatability, cross-panel, FP classifier, MRD |
+| [`compare/`](compare) | Both | IDT vendor calls vs FASTQ re-calls on the same libraries |
+| [`common/`](common) | | Shared truth, BED and plot-style helpers |
 
 ![Modelled LoD95 vs DNA input](figures/fig6b_lod95_vs_input.png)
 
@@ -198,6 +212,36 @@ Figures: [fig6](figures/fig6_lod_model.png), [fig7](figures/fig7_variant_level_l
 Tables: [`lod_estimates.tsv`](results/lod_estimates.tsv), [`variant_level_lod.tsv`](results/variant_level_lod.tsv).
 </details>
 
+## Vendor VCFs vs FASTQ (IDT)
+
+The vendor VCFs include the exact libraries re-processed here (ST04 LIB1 for DfIS 25 ng and EfIS 10/25/50 ng).
+[`compare/idt_vendor_vs_fastq.py`](compare/idt_vendor_vs_fastq.py) matches the hg19 truth used for the VCFs to
+the hg38 truth used here (86 of 104 variants match uniquely) and compares per-variant calls (molecule tier).
+
+| Expected VAF | Ef 10 ng FASTQ / vendor | Ef 25 ng FASTQ / vendor | Ef 50 ng FASTQ / vendor |
+|---|---|---|---|
+| <0.1% | 0 / 0 of 2 | 2 / 0 of 2 | 2 / 0 of 2 |
+| 0.1–0.2% | 8 / 8 of 40 | 29 / 13 of 40 | 36 / 7 of 40 |
+| 0.2–0.4% | 14 / 15 of 24 | 22 / 19 of 24 | 23 / 16 of 24 |
+| 0.4–0.8% | 11 / 10 of 11 | 11 / 9 of 11 | 11 / 6 of 11 |
+| ≥0.8% | 5 / 4 of 5 | 5 / 5 of 5 | 5 / 4 of 5 |
+
+Over all 328 variant-library tests, 171 were called by both, 94 by FASTQ only and 8 by the vendor only.
+The vendor pipeline also misses 14 of 63 variants at ≥0.8% in Df, and it gets worse from 25 to 50 ng, so
+its filters, not molecule counts, set its limit. Across all labs and replicates, the vendor-VCF LoD95
+(logistic fit) is 5.2% / 1.9% / 2.0% at 10 / 25 / 50 ng, against 0.50% / 0.24% / 0.13% modelled here.
+
+| Input | Vendor sensitivity (all labs) | Vendor LoD95 (logistic) | FASTQ molecule depth | FASTQ LoD95 (model) |
+|---|---|---|---|---|
+| 10 ng | 25% | 5.2% | 1,844 | 0.50% |
+| 25 ng | 48% | 1.9% | 4,389 | 0.24% |
+| 50 ng | 48% | 2.0% | 9,016 | 0.13% |
+
+The truth sets differ slightly: the VCF analysis uses hg19 targets and drops sites where B is above 20% VAF
+(104 IDT variants, 100 SNVs); the FASTQ analysis uses hg38 targets and drops 25 SNVs also seen in B (98 SNVs).
+Tables: [`idt_detection_same_library.tsv`](compare/idt_detection_same_library.tsv),
+[`idt_lod95_comparison.tsv`](compare/idt_lod95_comparison.tsv).
+
 ## Caveats
 
 - **One library per condition**, so no replicate or between-lab variance.
@@ -246,10 +290,16 @@ for BfIS_25ng, which was processed before the internal-standard filter was added
 ## Repository layout
 
 ```
-code/      pipeline and analysis scripts
-results/   output tables (TSV) and summary.json
-figures/   output figures (PNG)
+code/      FASTQ pipeline and analysis scripts
+results/   FASTQ output tables (TSV) and summary.json
+figures/   FASTQ output figures (PNG)
+vcf/       vendor VCF analysis: code/, figures/, tables/ (see vcf/README.md)
+compare/   IDT vendor VCF vs FASTQ comparison
+common/    shared helpers (truth files, BED intervals, plot style)
 ```
+
+The FASTQ code still uses its own helpers in `code/lodlib.py`; moving it onto `common/` needs a rerun of the
+pipeline to confirm nothing changes.
 
 ## References
 
